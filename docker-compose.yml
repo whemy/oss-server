@@ -1,0 +1,20 @@
+services:
+  oss-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # 镜像版本由 scripts/release.sh 自动维护
+    image: oss-server:0.0.2
+    container_name: oss-server
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TZ: Asia/Shanghai
+      DB_HOST: mysql
+      REDIS_HOST: redis
+    depends_on:
+      - mysql
+      - redis
+    ports:
+      - "8568:8568"
