@@ -28,6 +28,11 @@ async def close_redis():
         await redis_client.close()
 
 
+def get_redis_client() -> Optional[redis.Redis]:
+    """获取 Redis 客户端（供分享短链等模块复用同一连接池）"""
+    return redis_client
+
+
 def _get_session_key(session_id: str) -> str:
     """获取 Session Key"""
     return f"session:{session_id}"

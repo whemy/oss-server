@@ -5,13 +5,15 @@ from importlib.metadata import PackageNotFoundError, version
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import __version__ as fallback_version
 from app.config import settings
-from app.database import database
+from app.database import database, init_db
 from app.exceptions import BusinessException, ErrorCode
-from app.routers import health_router
+from app.routers import file_router, health_router, share_router
+from app.utils.error_page import NOT_FOUND_HTML
 from app.utils.session import close_redis, init_redis
 
 try:
@@ -25,6 +27,7 @@ async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # 启动时执行
     await database.connect()
+    init_db()
     await init_redis()
     print(f"数据库连接成功: {settings.database_url}")
     print(f"Redis 连接成功: {settings.redis_url}")
@@ -69,6 +72,18 @@ async def business_exception_handler(request: Request, exc: BusinessException):
     )
 
 
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    """HTTP 异常：404 返回页面，其余保持 JSON"""
+    if exc.status_code == 404:
+        return HTMLResponse(content=NOT_FOUND_HTML, status_code=404)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=exc.headers,
+    )
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """全局异常处理"""
@@ -85,6 +100,9 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # 注册路由
 app.include_router(health_router, prefix="/api")
+app.include_router(file_router, prefix="/api")
+# 短链访问路由路径本身就是 /share/{id}，不再额外加 /api 前缀
+app.include_router(share_router)
 
 
 @app.get("/")

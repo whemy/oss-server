@@ -13,6 +13,8 @@ class ErrorCode(Enum):
     PARAMS_ERROR = (40000, "请求参数错误")
     NOT_LOGIN_ERROR = (40100, "未登录")
     NO_AUTH_ERROR = (40101, "无权限")
+    SHARE_EXPIRED_ERROR = (40102, "分享链接已过期")
+    SHARE_NOT_FOUND_ERROR = (40103, "分享链接不存在或已被撤销")
     FORBIDDEN_ERROR = (40300, "禁止访问")
     NOT_FOUND_ERROR = (40400, "请求数据不存在")
     SYSTEM_ERROR = (50000, "系统内部异常")

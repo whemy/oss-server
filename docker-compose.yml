@@ -4,17 +4,34 @@ services:
       context: .
       dockerfile: Dockerfile
     # 镜像版本由 scripts/release.sh 自动维护
-    image: oss-server:0.0.2
+    image: oss-server:0.0.6
     container_name: oss-server
     restart: unless-stopped
     env_file:
       - .env
     environment:
+      APP_ENV: prod
+      SERVER_PORT: 8568
       TZ: Asia/Shanghai
       DB_HOST: mysql
       REDIS_HOST: redis
+      DEV_BYPASS_AUTH: false
     depends_on:
-      - mysql
-      - redis
+      - oss-redis
     ports:
       - "8568:8568"
+
+  # 本项目独享的 Redis：开启 AOF 持久化 + 数据卷，短链映射重启不丢
+  oss-redis:
+    image: redis:7.2-alpine
+    container_name: oss-redis
+    restart: unless-stopped
+    # appendonly yes 开启 AOF；everysec 每秒刷盘，宕机最多丢 1 秒数据
+    command: redis-server --appendonly yes --appendfsync everysec
+    volumes:
+      - redis-data:/data
+
+volumes:
+  # 命名卷：显式指定名称，跟项目名绑定，避免与其它项目混淆
+  redis-data:
+    name: oss-server-redis-data
