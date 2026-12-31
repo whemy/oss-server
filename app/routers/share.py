@@ -6,11 +6,12 @@
 - ``GET /api/share/{share_id}``：查询单条分享详情。
 - ``PATCH /api/share/{share_id}``：续期或切换预览/下载标记。
 - ``DELETE /api/share/{share_id}``：创建者撤销短链。
+- ``DELETE /api/share/batch``：创建者批量撤销短链。
 """
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Body, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.config import settings
@@ -21,6 +22,7 @@ from app.services import (
     list_short_links as list_short_links_service,
     open_short_link as open_short_link_service,
     revoke_short_link as revoke_short_link_service,
+    revoke_short_links_batch as revoke_short_links_batch_service,
     update_short_link as update_short_link_service,
 )
 from app.utils.token import verify_token
@@ -85,6 +87,18 @@ async def list_short_links(
         base_url=str(request.base_url),
     )
     return BaseResponse.success(data=result)
+
+
+@router.delete("/api/share/batch", response_model=BaseResponse[dict])
+async def revoke_short_links_batch(
+    share_ids: str = Body(
+        ..., embed=True, description="要撤销的短链 ID，多个用逗号隔开"
+    ),
+    payload: dict = Depends(verify_token),
+):
+    """批量撤销短链（仅创建者可撤销，需登录 Token 调用）。"""
+    result = await revoke_short_links_batch_service(share_ids, payload)
+    return BaseResponse.success(data=result, message="已撤销")
 
 
 @router.get("/api/share/{share_id}", response_model=BaseResponse[dict])

@@ -54,3 +54,11 @@ async def delete_share(share_id: str) -> bool:
     if client is None:
         return False
     return bool(await client.delete(_share_key(share_id)))
+
+
+async def delete_shares(share_ids: list[str]) -> bool:
+    """批量删除映射（撤销），返回是否删除成功"""
+    client = get_redis_client()
+    if client is None:
+        return False
+    return bool(await client.delete(*[_share_key(share_id) for share_id in share_ids]))

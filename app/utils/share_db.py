@@ -70,6 +70,18 @@ async def list_share_rows(
     return [dict(row) for row in rows]
 
 
+async def get_share_rows_by_ids(share_ids: list[str]) -> list[dict]:
+    """按 share_id 批量查询记录，用于批量撤销前的归属与状态校验。"""
+    placeholders = ", ".join(f":sid_{i}" for i in range(len(share_ids)))
+    params = {f"sid_{i}": sid for i, sid in enumerate(share_ids)}
+    rows = await database.fetch_all(
+        "SELECT share_id, creator, status FROM share_link "
+        f"WHERE share_id IN ({placeholders})",
+        params,
+    )
+    return [dict(row) for row in rows]
+
+
 async def count_shares(creator: str, status: str) -> int:
     """统计某个创建者指定状态下的分享数量。"""
     where, params = _filter_sql(creator, status)
@@ -100,4 +112,16 @@ async def revoke_share_row(share_id: str, creator: str) -> None:
         "UPDATE share_link SET status = 1, updated_at = :updated_at "
         "WHERE share_id = :share_id AND creator = :creator",
         {"share_id": share_id, "creator": creator, "updated_at": now_local_datetime()},
+    )
+
+
+async def revoke_share_rows(share_ids: list[str], creator: str) -> None:
+    """批量撤销短链（仅创建者本人、未撤销的记录）。"""
+    placeholders = ", ".join(f":sid_{i}" for i in range(len(share_ids)))
+    params = {f"sid_{i}": sid for i, sid in enumerate(share_ids)}
+    params.update({"creator": creator, "updated_at": now_local_datetime()})
+    await database.execute(
+        "UPDATE share_link SET status = 1, updated_at = :updated_at "
+        f"WHERE share_id IN ({placeholders}) AND creator = :creator AND status = 0",
+        params,
     )

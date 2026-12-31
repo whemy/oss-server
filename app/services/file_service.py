@@ -17,12 +17,20 @@ from app.utils.share import generate_signature, now_local_ms, verify_share_signa
 from app.utils.share_db import (
     count_shares,
     get_share_row,
+    get_share_rows_by_ids,
     insert_share,
     list_share_rows,
     revoke_share_row,
+    revoke_share_rows,
     update_share_row,
 )
-from app.utils.share_store import delete_share, generate_share_id, get_share, set_share
+from app.utils.share_store import (
+    delete_share,
+    delete_shares,
+    generate_share_id,
+    get_share,
+    set_share,
+)
 from app.utils.token import get_creator, verify_token
 
 logger = logging.getLogger("oss-proxy")
@@ -307,3 +315,33 @@ async def revoke_short_link(share_id: str, payload: dict) -> None:
         raise BusinessException(ErrorCode.SHARE_NOT_FOUND_ERROR, "该分享链接已被撤销")
     await revoke_share_row(share_id, creator)
     await delete_share(share_id)
+
+
+async def revoke_short_links_batch(share_ids: str, payload: dict) -> dict:
+    """批量撤销当前用户创建的短链，并清除对应的 Redis 缓存。
+
+    ``share_ids`` 为逗号分隔的 ID 字符串，内部拆分为列表处理；不存在的、
+    不属于当前用户或已撤销的 ID 列入 skipped，不影响其余记录撤销。
+    """
+    creator = get_creator(payload)
+    unique_ids = list(dict.fromkeys(s.strip() for s in share_ids.split(",") if s.strip()))
+    if not unique_ids:
+        raise BusinessException(ErrorCode.PARAMS_ERROR, "share_ids 不能为空")
+    if len(unique_ids) > 100:
+        raise BusinessException(ErrorCode.PARAMS_ERROR, "单次最多撤销 100 条分享链接")
+
+    rows = await get_share_rows_by_ids(unique_ids)
+    row_map = {row["share_id"]: row for row in rows}
+    revoked: list[str] = []
+    skipped: list[str] = []
+    for share_id in unique_ids:
+        row = row_map.get(share_id)
+        if row is None or row["creator"] != creator or int(row["status"]) != 0:
+            skipped.append(share_id)
+        else:
+            revoked.append(share_id)
+
+    if revoked:
+        await revoke_share_rows(revoked, creator)
+        await delete_shares(revoked)
+    return {"revoked": revoked, "skipped": skipped, "count": len(revoked)}

@@ -10,6 +10,7 @@ from app.services.file_service import (
     open_short_link,
     preview_file,
     revoke_short_link,
+    revoke_short_links_batch,
     update_short_link,
 )
 
@@ -23,5 +24,6 @@ __all__ = [
     "open_short_link",
     "preview_file",
     "revoke_short_link",
+    "revoke_short_links_batch",
     "update_short_link",
 ]
